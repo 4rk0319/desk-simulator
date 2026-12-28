@@ -92,7 +92,12 @@ view.renderer.domElement.addEventListener("pointerdown", e => {
   if (hit) {
     const p = pointerMm(e);
     const it = selected();
-    if (p && it) drag = { id: it.id, dx: it.x - p.x, dy: it.y - p.z };
+    if (p && it) {
+      drag = { id: it.id, dx: it.x - p.x, dy: it.y - p.z };
+      view.controls.enabled = false;
+      view.renderer.domElement.setPointerCapture(e.pointerId);
+      view.renderer.domElement.style.cursor = "grabbing";
+    }
   }
   refresh();
 });
@@ -102,13 +107,21 @@ view.renderer.domElement.addEventListener("pointermove", e => {
   const it = state.items.find(i => i.id === drag.id);
   if (!p || !it) return;
   const grid = $("snap").checked ? 50 : 10;
-  it.x = Math.round((p.x + drag.dx) / grid) * grid;
-  it.y = Math.round((p.z + drag.dy) / grid) * grid;
+  it.x = Math.min(state.roomW, Math.max(0, Math.round((p.x + drag.dx) / grid) * grid));
+  it.y = Math.min(state.roomD, Math.max(0, Math.round((p.z + drag.dy) / grid) * grid));
   const g = view.meshes.get(it.id);
   if (g) g.position.set(it.x, 0, it.y);
   updatePanel();
 });
-addEventListener("pointerup", () => { if (drag) { drag = null; commit(); } });
+addEventListener("pointerup", () => {
+  if (drag) {
+    drag = null;
+    view.controls.enabled = true;
+    view.renderer.domElement.style.cursor = "";
+    commit();
+  }
+});
+addEventListener("pointercancel", () => { drag = null; view.controls.enabled = true; });
 
 document.addEventListener("keydown", e => {
   const it = selected();
