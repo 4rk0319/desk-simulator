@@ -1,6 +1,7 @@
 // エントリポイント：UI配線と操作
 import * as THREE from "three";
 import { TYPES } from "./types.js";
+import { CATALOG } from "./catalog.js";
 import { makeItem, preset, currentPreset, loadState, saveState } from "./state.js";
 import { createScene, LIGHTING } from "./scene.js";
 
@@ -171,6 +172,19 @@ $("presetFront").onclick = () => { state = preset("front"); selectedId = null; s
 $("presetInvert").onclick = () => { state = preset("invert"); selectedId = null; syncRoom(); commit(); };
 $("addBtn").onclick = () => {
   const it = makeItem($("addType").value, state.roomW / 2, state.roomD / 2, 0);
+  state.items.push(it); selectedId = it.id; commit();
+};
+for (const p of CATALOG) {
+  const opt = document.createElement("option");
+  opt.value = p.id;
+  opt.textContent = `${p.name}（${p.w}×${p.d}×${p.h}）`;
+  $("catalog").appendChild(opt);
+}
+$("addProductBtn").onclick = () => {
+  const p = CATALOG.find(c => c.id === $("catalog").value);
+  if (!p) return;
+  const it = makeItem(p.type, state.roomW / 2, state.roomD / 2, 0);
+  Object.assign(it, { name: p.name, w: p.w, d: p.d, h: p.h, productId: p.id });
   state.items.push(it); selectedId = it.id; commit();
 };
 $("viewTop").onclick = () => view.setView(state, "top");
