@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>デスク環境シミュレーター 3D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #ececea; color: #222; overflow: hidden; }
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: rgba(255,255,255,.92); border-bottom: 1px solid #ddd; }
+  header h1 { font-size: 15px; margin-right: 8px; }
+  button, select, input[type=number], input[type=text] { font-size: 13px; padding: 5px 10px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  button { cursor: pointer; }
+  button:hover, button.active { background: #e3ecff; }
+  label { font-size: 13px; }
+  input[type=number] { width: 72px; }
+  #scene { position: fixed; inset: 0; }
+  #panel { position: fixed; right: 12px; top: 64px; z-index: 10; width: 250px; background: rgba(255,255,255,.95); border: 1px solid #ddd; border-radius: 8px; padding: 12px; font-size: 13px; }
+  #panel h2 { font-size: 14px; margin-bottom: 8px; }
+  #panel .row { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; gap: 6px; }
+  #panel input[type=number] { width: 80px; }
+  #panel .hint { color: #666; font-size: 12px; line-height: 1.6; margin-top: 10px; }
+  .danger { color: #b00020; border-color: #e0a0a8; }
+  @media (max-width: 760px) { #panel { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header>
+  <h1>デスク環境シミュレーター 3D</h1>
+  <label>部屋 幅(mm) <input type="number" id="roomW" step="100"></label>
+  <label>奥行(mm) <input type="number" id="roomD" step="100"></label>
+  <button id="presetFront">前版</button>
+  <button id="presetInvert">反転版</button>
+  <select id="addType">
+    <option value="pcdesk">PCデスク 1800×800</option>
+    <option value="handdesk">手書きデスク 1800×800</option>
+    <option value="chair">作業椅子</option>
+    <option value="relax">リラックスチェア</option>
+    <option value="speaker">スピーカー</option>
+    <option value="shelf">壁面収納</option>
+    <option value="drawer">引き出し収納</option>
+    <option value="rug">ラグ</option>
+    <option value="carpet">カーペット</option>
+    <option value="table">サイドテーブル</option>
+    <option value="monitor">モニター</option>
+    <option value="custom">カスタム家具</option>
+  </select>
+  <button id="addBtn">追加</button>
+  <button id="viewTop">真上</button>
+  <button id="viewIso">斜め</button>
+  <button id="viewChair">チェア視点</button>
+  <button id="exportBtn">JSON書き出し</button>
+  <button id="importBtn">JSON読み込み</button>
+  <input type="file" id="importFile" accept=".json" hidden>
+</header>
+<div id="scene"></div>
+<section id="panel">
+  <h2>選択中</h2>
+  <div id="selInfo">家具をクリックして選択。ドラッグで移動。</div>
+  <div class="row"><label>名前</label><input type="text" id="selName" style="width:140px"></div>
+  <div class="row"><label>幅(mm)</label><input type="number" id="selW" step="10"></div>
+  <div class="row"><label>奥行(mm)</label><input type="number" id="selD" step="10"></div>
+  <div class="row"><label>高さ(mm)</label><input type="number" id="selH" step="10"></div>
+  <div class="row"><label>角度(°)</label><input type="number" id="selA" step="5"></div>
+  <div class="row">
+    <button id="rotL">-15°</button>
+    <button id="rotR">+15°</button>
+    <button id="dupBtn">複製</button>
+    <button id="delBtn" class="danger">削除</button>
+  </div>
+  <div class="hint">
+    操作：左ドラッグで家具移動／右ドラッグ・ホイールで視点／Rキーで15°回転／Deleteで削除／矢印キーで10mm移動（Shiftで100mm）。<br>
+    状態はブラウザに自動保存されます。
+  </div>
+  <div id="metrics" class="hint"></div>
+</section>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const TYPES = {
+  pcdesk:   { name: "PCデスク", w: 1800, d: 800, h: 720, color: 0xbcd3f7 },
+  handdesk: { name: "手書きデスク", w: 1800, d: 800, h: 720, color: 0xcdeac0 },
+  chair:    { name: "作業椅子", w: 650, d: 650, h: 1050, color: 0xf7e3bc },
+  relax:    { name: "リラックスチェア", w: 850, d: 900, h: 850, color: 0xf7c8bc },
+  speaker:  { name: "スピーカー", w: 300, d: 350, h: 1100, color: 0x8f7fc7 },
+  shelf:    { name: "壁面収納", w: 1800, d: 350, h: 2000, color: 0xe3e3e3 },
+  drawer:   { name: "引き出し収納", w: 600, d: 600, h: 700, color: 0xe8dcc8 },
+  rug:      { name: "ラグ", w: 2000, d: 1400, h: 15, color: 0xf2e6ef, floor: true },
+  carpet:   { name: "カーペット", w: 2400, d: 2000, h: 12, color: 0xe6f0f2, floor: true },
+  table:    { name: "サイドテーブル", w: 450, d: 450, h: 550, color: 0xefe3c8 },
+  monitor:  { name: "モニター", w: 720, d: 60, h: 450, color: 0x33404f, deskTop: true },
+  custom:   { name: "家具", w: 800, d: 600, h: 800, color: 0xdddddd }
+};
+
+let state = load() || preset("front");
+let selectedId = null;
+
+const container = document.getElementById("scene");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xececea);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 10, 60000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc8bd, 1.05));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(4000, 7000, 2500);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -6000; sun.shadow.camera.right = 6000;
+sun.shadow.camera.top = 6000; sun.shadow.camera.bottom = -6000;
+scene.add(sun);
+
+let roomGroup = null;
+const itemGroup = new THREE.Group();
+scene.add(itemGroup);
+const meshes = new Map();
+
+function preset(kind) {
+  const items = [];
+  const add = (type, x, y, a) => items.push(makeItem(type, x, y, a || 0));
+  add("carpet", 1200, 1800, 0);
+  add("pcdesk", 1100, 500, 0);
+  add("handdesk", 1100, 3100, 0);
+  add("chair", 1100, 1800, 0);
+  add("rug", 4100, 1800, 0);
+  if (kind === "front") {
+    add("relax", 3600, 1800, -90);
+    add("speaker", 4950, 450, -50);
+    add("speaker", 4950, 3150, 50);
+    add("table", 3600, 950, 0);
+  } else {
+    add("relax", 4650, 1800, 90);
+    add("speaker", 2750, 550, 50);
+    add("speaker", 2750, 3050, -50);
+    add("table", 4650, 950, 0);
+  }
+  add("monitor", 1100, 260, 0);
+  return { roomW: 5200, roomD: 3600, items };
+}
+function makeItem(type, x, y, a) {
+  const t = TYPES[type] || TYPES.custom;
+  return { id: Math.random().toString(36).slice(2, 9), type, name: t.name, x, y, w: t.w, d: t.d, h: t.h, angle: a };
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem("desk-simulator-3d-v1"));
+    if (s && s.items) return s;
+  } catch {}
+  return null;
+}
+function save() { localStorage.setItem("desk-simulator-3d-v1", JSON.stringify(state)); }
+
+function mat(color) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05 });
+}
+function box(w, h, d, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+  m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function buildRoom() {
+  if (roomGroup) scene.remove(roomGroup);
+  roomGroup = new THREE.Group();
+  const W = state.roomW, D = state.roomD, H = 2600;
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(W, D),
+    new THREE.MeshStandardMaterial({ color: 0xd9cfc0, roughness: 0.95 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(W / 2, 0, D / 2);
+  floor.receiveShadow = true;
+  floor.name = "__floor";
+  roomGroup.add(floor);
+  const grid = new THREE.GridHelper(Math.max(W, D), Math.max(W, D) / 500, 0xbbbbbb, 0xd8d8d8);
+  grid.position.set(W / 2, 2, D / 2);
+  roomGroup.add(grid);
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xf5f2ec, roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+  const mkWall = (w, x, z, ry) => {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, H), wallMat);
+    wall.position.set(x, H / 2, z); wall.rotation.y = ry;
+    roomGroup.add(wall);
+  };
+  mkWall(W, W / 2, 0, 0);
+  mkWall(W, W / 2, D, Math.PI);
+  mkWall(D, 0, D / 2, Math.PI / 2);
+  mkWall(D, W, D / 2, -Math.PI / 2);
+  scene.add(roomGroup);
+}
+
+function buildItem(it) {
+  const t = TYPES[it.type] || TYPES.custom;
+  const g = new THREE.Group();
+  const baseY = t.deskTop ? 720 : 0;
+  if (it.type === "pcdesk" || it.type === "handdesk") {
+    g.add(box(it.w, 40, it.d, 0xf3ead9, 0, it.h - 20, 0));
+    for (const sx of [-1, 1]) {
+      g.add(box(70, it.h - 40, 70, 0x888888, sx * (it.w / 2 - 80), (it.h - 40) / 2, -it.d / 2 + 80));
+      g.add(box(70, it.h - 40, 70, 0x888888, sx * (it.w / 2 - 80), (it.h - 40) / 2, it.d / 2 - 80));
+    }
+    if (it.type === "handdesk") {
+      const board = box(900, 25, 650, 0xffffff, 0, it.h + 90, 0);
+      board.rotation.x = -0.32;
+      g.add(board);
+    }
+  } else if (it.type === "chair") {
+    g.add(box(it.w * 0.78, 70, it.d * 0.72, t.color, 0, 470, 0));
+    g.add(box(it.w * 0.74, 620, 70, t.color, 0, 820, it.d * 0.36));
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(35, 35, 430, 16), mat(0x666666));
+    post.position.y = 215; post.castShadow = true; g.add(post);
+    for (let i = 0; i < 5; i++) {
+      const leg = box(320, 35, 55, 0x666666, 150, 30, 0);
+      const holder = new THREE.Group();
+      holder.rotation.y = i * Math.PI * 2 / 5;
+      holder.add(leg); g.add(holder);
+    }
+  } else if (it.type === "relax") {
+    g.add(box(it.w, 180, it.d * 0.72, t.color, 0, 330, 60));
+    const back = box(it.w, 720, 150, t.color, 0, 680, it.d * 0.4);
+    back.rotation.x = 0.18; g.add(back);
+    for (const sx of [-1, 1]) g.add(box(110, 220, it.d * 0.7, t.color, sx * (it.w / 2 - 55), 520, 40));
+    g.add(box(it.w * 0.8, 140, 420, t.color, 0, 220, -it.d * 0.72));
+  } else if (it.type === "speaker") {
+    g.add(box(46, 950, 46, 0x444444, 0, 475, 0));
+    g.add(box(320, 30, 320, 0x444444, 0, 15, 0));
+    const body = box(it.w, 420, it.d, 0x2e2e34, 0, 950 + 210, 0);
+    g.add(body);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(95, 95, 24, 32), mat(0xd8d8d8));
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(0, 1120, -it.d / 2 - 6);
+    g.add(cone);
+    const tweeter = new THREE.Mesh(new THREE.CylinderGeometry(38, 38, 24, 24), mat(0xaaaaaa));
+    tweeter.rotation.x = Math.PI / 2;
+    tweeter.position.set(0, 1300, -it.d / 2 - 6);
+    g.add(tweeter);
+  } else if (it.type === "monitor") {
+    g.add(box(it.w, it.h, 45, 0x1c2733, 0, baseY + it.h / 2 + 90, 0));
+    g.add(box(70, 180, 60, 0x555555, 0, baseY + 90, 30));
+    g.add(box(280, 25, 220, 0x555555, 0, baseY + 12, 30));
+  } else if (t.floor) {
+    const m = box(it.w, it.h, it.d, t.color, 0, it.h / 2, 0);
+    m.castShadow = false;
+    g.add(m);
+  } else {
+    g.add(box(it.w, it.h, it.d, t.color, 0, it.h / 2, 0));
+    if (it.type === "shelf") {
+      for (let i = 1; i < 5; i++) g.add(box(it.w - 40, 28, it.d - 30, 0xcbbfa8, 0, i * it.h / 5, 0));
+    }
+  }
+  // selection outline
+  const outline = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(it.w + 30, Math.max(it.h, 60) + 30, it.d + 30)),
+    new THREE.LineBasicMaterial({ color: 0xc0392b })
+  );
+  outline.position.y = (Math.max(it.h, 60) + 30) / 2 + (t.deskTop ? 720 : 0);
+  outline.visible = it.id === selectedId;
+  outline.name = "__outline";
+  g.add(outline);
+  g.position.set(it.x, 0, it.y);
+  g.rotation.y = -it.angle * Math.PI / 180;
+  g.traverse(o => { o.userData.itemId = it.id; });
+  return g;
+}
+
+function rebuild() {
+  buildRoom();
+  itemGroup.clear();
+  meshes.clear();
+  const sorted = [...state.items].sort((a, b) => (TYPES[a.type]?.floor ? 0 : 1) - (TYPES[b.type]?.floor ? 0 : 1));
+  for (const it of sorted) {
+    const g = buildItem(it);
+    meshes.set(it.id, g);
+    itemGroup.add(g);
+  }
+  updatePanel();
+}
+function selected() { return state.items.find(i => i.id === selectedId) || null; }
+function updatePanel() {
+  const it = selected();
+  document.getElementById("selInfo").textContent = it
+    ? it.name + "（中心 " + Math.round(it.x) + ", " + Math.round(it.y) + "mm）"
+    : "家具をクリックして選択。ドラッグで移動。";
+  if (it) {
+    setVal("selName", it.name); setVal("selW", it.w); setVal("selD", it.d);
+    setVal("selH", it.h); setVal("selA", it.angle);
+  }
+  const relax = state.items.find(i => i.type === "relax");
+  const speakers = state.items.filter(i => i.type === "speaker");
+  const m = document.getElementById("metrics");
+  if (relax && speakers.length) {
+    const dists = speakers.map(sp => Math.round(Math.hypot(sp.x - relax.x, sp.y - relax.y)));
+    let txt = "チェア→スピーカー距離: " + dists.join("mm / ") + "mm";
+    if (dists.length >= 2) txt += "（差 " + Math.abs(dists[0] - dists[1]) + "mm）";
+    m.textContent = txt;
+  } else m.textContent = "";
+}
+function setVal(id, v) {
+  const el = document.getElementById(id);
+  if (document.activeElement !== el) el.value = v;
+}
+
+// dragging on floor plane
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let drag = null;
+function pointerMm(e) {
+  pointer.x = (e.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hit = new THREE.Vector3();
+  return raycaster.ray.intersectPlane(floorPlane, hit) ? hit : null;
+}
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  pointer.x = (e.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(itemGroup.children, true)
+    .filter(h => h.object.name !== "__outline");
+  const hit = hits[0];
+  selectedId = hit ? hit.object.userData.itemId : null;
+  if (hit) {
+    const p = pointerMm(e);
+    const it = selected();
+    if (p && it) drag = { id: it.id, dx: it.x - p.x, dy: it.y - p.z };
+  }
+  rebuild();
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const p = pointerMm(e);
+  const it = state.items.find(i => i.id === drag.id);
+  if (!p || !it) return;
+  it.x = Math.round((p.x + drag.dx) / 10) * 10;
+  it.y = Math.round((p.z + drag.dy) / 10) * 10;
+  const g = meshes.get(it.id);
+  if (g) g.position.set(it.x, 0, it.y);
+  updatePanel();
+});
+addEventListener("pointerup", () => { if (drag) { drag = null; save(); } });
+
+document.addEventListener("keydown", e => {
+  const it = selected();
+  if (!it || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const step = e.shiftKey ? 100 : 10;
+  if (e.key === "r" || e.key === "R") it.angle = (it.angle + (e.shiftKey ? -15 : 15)) % 360;
+  else if (e.key === "Delete" || e.key === "Backspace") { state.items = state.items.filter(i => i.id !== it.id); selectedId = null; }
+  else if (e.key === "ArrowLeft") it.x -= step;
+  else if (e.key === "ArrowRight") it.x += step;
+  else if (e.key === "ArrowUp") it.y -= step;
+  else if (e.key === "ArrowDown") it.y += step;
+  else return;
+  e.preventDefault(); save(); rebuild();
+});
+
+function setView(kind) {
+  const cx = state.roomW / 2, cy = state.roomD / 2;
+  if (kind === "top") {
+    camera.position.set(cx, Math.max(state.roomW, state.roomD) * 1.25, cy + 1);
+    controls.target.set(cx, 0, cy);
+  } else if (kind === "chair") {
+    const relax = state.items.find(i => i.type === "relax");
+    const speakers = state.items.filter(i => i.type === "speaker");
+    if (relax && speakers.length) {
+      const tx = speakers.reduce((s, sp) => s + sp.x, 0) / speakers.length;
+      const ty = speakers.reduce((s, sp) => s + sp.y, 0) / speakers.length;
+      camera.position.set(relax.x, 1150, relax.y);
+      controls.target.set(tx, 1100, ty);
+    }
+  } else {
+    camera.position.set(cx + state.roomW * 0.55, 5200, cy + state.roomD * 0.95);
+    controls.target.set(cx, 0, cy);
+  }
+  controls.update();
+}
+document.getElementById("viewTop").onclick = () => setView("top");
+document.getElementById("viewIso").onclick = () => setView("iso");
+document.getElementById("viewChair").onclick = () => setView("chair");
+
+function bindRoom(id, key) {
+  const el = document.getElementById(id);
+  el.value = state[key];
+  el.addEventListener("change", () => { state[key] = Math.max(1000, +el.value || state[key]); save(); rebuild(); });
+}
+bindRoom("roomW", "roomW"); bindRoom("roomD", "roomD");
+function syncRoom() {
+  document.getElementById("roomW").value = state.roomW;
+  document.getElementById("roomD").value = state.roomD;
+}
+document.getElementById("presetFront").onclick = () => { state = preset("front"); selectedId = null; syncRoom(); save(); rebuild(); };
+document.getElementById("presetInvert").onclick = () => { state = preset("invert"); selectedId = null; syncRoom(); save(); rebuild(); };
+document.getElementById("addBtn").onclick = () => {
+  const it = makeItem(document.getElementById("addType").value, state.roomW / 2, state.roomD / 2, 0);
+  state.items.push(it); selectedId = it.id; save(); rebuild();
+};
+function rotateSel(d) { const it = selected(); if (it) { it.angle = (it.angle + d) % 360; save(); rebuild(); } }
+document.getElementById("rotL").onclick = () => rotateSel(-15);
+document.getElementById("rotR").onclick = () => rotateSel(15);
+document.getElementById("dupBtn").onclick = () => {
+  const it = selected(); if (!it) return;
+  const copy = { ...it, id: Math.random().toString(36).slice(2, 9), x: it.x + 200, y: it.y + 200 };
+  state.items.push(copy); selectedId = copy.id; save(); rebuild();
+};
+document.getElementById("delBtn").onclick = () => {
+  const it = selected(); if (!it) return;
+  state.items = state.items.filter(i => i.id !== it.id); selectedId = null; save(); rebuild();
+};
+for (const [id, key, num] of [["selName", "name", false], ["selW", "w", true], ["selD", "d", true], ["selH", "h", true], ["selA", "angle", true]]) {
+  document.getElementById(id).addEventListener("change", e => {
+    const it = selected(); if (!it) return;
+    it[key] = num ? (+e.target.value || it[key]) : e.target.value;
+    save(); rebuild();
+  });
+}
+document.getElementById("exportBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+  a.download = "desk-layout-3d.json"; a.click(); URL.revokeObjectURL(a.href);
+};
+document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
+document.getElementById("importFile").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => { state = JSON.parse(t); selectedId = null; syncRoom(); save(); rebuild(); });
+});
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+rebuild();
+setView("iso");
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
