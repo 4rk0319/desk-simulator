@@ -33,7 +33,15 @@ export function createScene(container) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI * 0.495;
-  controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  // LEFTは家具ドラッグ用に無効化（nullはOrbitControls内部状態を壊すため-1を使う）
+  controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  controls.minDistance = 700;
+  controls.maxDistance = 22000;
+  controls.zoomSpeed = 0.85;
+  controls.rotateSpeed = 0.75;
+  controls.enablePan = true;
+  controls.screenSpacePanning = false;
+  controls.touches = { ONE: -1, TWO: THREE.TOUCH.DOLLY_ROTATE };
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0xcfc8bd, 1.0);
   scene.add(hemi);
