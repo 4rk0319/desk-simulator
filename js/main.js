@@ -1,0 +1,159 @@
+// エントリポイント：UI配線と操作
+import * as THREE from "three";
+import { TYPES } from "./types.js";
+import { makeItem, preset, loadState, saveState } from "./state.js";
+import { createScene } from "./scene.js";
+
+let state = loadState() || preset("front");
+let selectedId = null;
+const view = createScene(document.getElementById("scene"));
+
+const $ = id => document.getElementById(id);
+const selected = () => state.items.find(i => i.id === selectedId) || null;
+function refresh() { view.rebuild(state, selectedId); updatePanel(); }
+function commit() { saveState(state); refresh(); }
+
+// 追加メニューはタイプ定義から自動生成
+for (const [key, t] of Object.entries(TYPES)) {
+  const opt = document.createElement("option");
+  opt.value = key;
+  opt.textContent = t.floor || t.deskTop ? t.name : `${t.name} ${t.w}×${t.d}`;
+  $("addType").appendChild(opt);
+}
+
+function setVal(id, v) {
+  const el = $(id);
+  if (document.activeElement !== el) el.value = v;
+}
+function updatePanel() {
+  const it = selected();
+  $("selInfo").textContent = it
+    ? `${it.name}（中心 ${Math.round(it.x)}, ${Math.round(it.y)}mm）`
+    : "家具をクリックして選択。ドラッグで移動。";
+  if (it) {
+    setVal("selName", it.name); setVal("selW", it.w); setVal("selD", it.d);
+    setVal("selH", it.h); setVal("selA", it.angle);
+  }
+  const relax = state.items.find(i => i.type === "relax");
+  const speakers = state.items.filter(i => i.type === "speaker");
+  if (relax && speakers.length) {
+    const dists = speakers.map(sp => Math.round(Math.hypot(sp.x - relax.x, sp.y - relax.y)));
+    let txt = "チェア→スピーカー距離: " + dists.join("mm / ") + "mm";
+    if (dists.length >= 2) txt += `（差 ${Math.abs(dists[0] - dists[1])}mm）`;
+    $("metrics").textContent = txt;
+  } else $("metrics").textContent = "";
+}
+
+// ドラッグ移動（床面レイキャスト）
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let drag = null;
+function setPointer(e) {
+  pointer.x = (e.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, view.camera);
+}
+function pointerMm(e) {
+  setPointer(e);
+  const hit = new THREE.Vector3();
+  return raycaster.ray.intersectPlane(floorPlane, hit) ? hit : null;
+}
+view.renderer.domElement.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  setPointer(e);
+  const hit = raycaster.intersectObjects(view.itemGroup.children, true)
+    .find(h => h.object.name !== "__outline");
+  selectedId = hit ? hit.object.userData.itemId : null;
+  if (hit) {
+    const p = pointerMm(e);
+    const it = selected();
+    if (p && it) drag = { id: it.id, dx: it.x - p.x, dy: it.y - p.z };
+  }
+  refresh();
+});
+view.renderer.domElement.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const p = pointerMm(e);
+  const it = state.items.find(i => i.id === drag.id);
+  if (!p || !it) return;
+  it.x = Math.round((p.x + drag.dx) / 10) * 10;
+  it.y = Math.round((p.z + drag.dy) / 10) * 10;
+  const g = view.meshes.get(it.id);
+  if (g) g.position.set(it.x, 0, it.y);
+  updatePanel();
+});
+addEventListener("pointerup", () => { if (drag) { drag = null; saveState(state); } });
+
+document.addEventListener("keydown", e => {
+  const it = selected();
+  if (!it || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const step = e.shiftKey ? 100 : 10;
+  if (e.key === "r" || e.key === "R") it.angle = (it.angle + (e.shiftKey ? -15 : 15)) % 360;
+  else if (e.key === "Delete" || e.key === "Backspace") {
+    state.items = state.items.filter(i => i.id !== it.id); selectedId = null;
+  }
+  else if (e.key === "ArrowLeft") it.x -= step;
+  else if (e.key === "ArrowRight") it.x += step;
+  else if (e.key === "ArrowUp") it.y -= step;
+  else if (e.key === "ArrowDown") it.y += step;
+  else return;
+  e.preventDefault(); commit();
+});
+
+// ツールバー
+function bindRoom(id, key) {
+  const el = $(id);
+  el.value = state[key];
+  el.addEventListener("change", () => {
+    state[key] = Math.max(1000, +el.value || state[key]);
+    commit();
+  });
+}
+bindRoom("roomW", "roomW"); bindRoom("roomD", "roomD");
+function syncRoom() { $("roomW").value = state.roomW; $("roomD").value = state.roomD; }
+$("presetFront").onclick = () => { state = preset("front"); selectedId = null; syncRoom(); commit(); };
+$("presetInvert").onclick = () => { state = preset("invert"); selectedId = null; syncRoom(); commit(); };
+$("addBtn").onclick = () => {
+  const it = makeItem($("addType").value, state.roomW / 2, state.roomD / 2, 0);
+  state.items.push(it); selectedId = it.id; commit();
+};
+$("viewTop").onclick = () => view.setView(state, "top");
+$("viewIso").onclick = () => view.setView(state, "iso");
+$("viewChair").onclick = () => view.setView(state, "chair");
+
+// 選択パネル
+function rotateSel(d) { const it = selected(); if (it) { it.angle = (it.angle + d) % 360; commit(); } }
+$("rotL").onclick = () => rotateSel(-15);
+$("rotR").onclick = () => rotateSel(15);
+$("dupBtn").onclick = () => {
+  const it = selected(); if (!it) return;
+  const copy = { ...it, id: Math.random().toString(36).slice(2, 9), x: it.x + 200, y: it.y + 200 };
+  state.items.push(copy); selectedId = copy.id; commit();
+};
+$("delBtn").onclick = () => {
+  const it = selected(); if (!it) return;
+  state.items = state.items.filter(i => i.id !== it.id); selectedId = null; commit();
+};
+for (const [id, key, num] of [["selName", "name", false], ["selW", "w", true], ["selD", "d", true], ["selH", "h", true], ["selA", "angle", true]]) {
+  $(id).addEventListener("change", e => {
+    const it = selected(); if (!it) return;
+    it[key] = num ? (+e.target.value || it[key]) : e.target.value;
+    commit();
+  });
+}
+
+// JSON入出力
+$("exportBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+  a.download = "desk-layout-3d.json"; a.click(); URL.revokeObjectURL(a.href);
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => { state = JSON.parse(t); selectedId = null; syncRoom(); commit(); });
+});
+
+refresh();
+view.setView(state, "iso");

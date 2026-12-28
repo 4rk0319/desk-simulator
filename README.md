@@ -2,18 +2,30 @@
 
 Three.js製の3D間取りシミュレーター。PCデスク・手書きデスク・作業椅子・リラックスチェア・スピーカー・モニター等の3Dモデルを、寸法（mm）ベースで配置できる。
 
+公開URL: https://4rk0319.github.io/desk-simulator/
+
 ## 使い方
 
-- `index.html` をブラウザで開く。Three.jsはCDN（unpkg）から読み込むため、初回はネット接続が必要
 - 左ドラッグで家具移動、右ドラッグで視点回転、ホイールでズーム
 - Rキーで15°回転、Deleteで削除、矢印キーで10mm移動（Shiftで100mm）
 - 真上／斜め／チェア視点の切り替えあり
 - 前版／反転版プリセット、JSON書き出し／読み込み、localStorage自動保存
+- ローカルで開く場合は静的サーバー経由が必要（ESモジュールのため `file://` では動かない）。例: `python3 -m http.server`
 
-## GitHub Pagesで公開する
+## 構成
 
-1. このフォルダの中身（`index.html` と `README.md`）をGitHubリポジトリに置く
-2. リポジトリの Settings → Pages → Source を「Deploy from a branch」、Branch を `main` / `(root)` にする
-3. 数分後、`https://<ユーザー名>.github.io/<リポジトリ名>/` で開ける
+| ファイル | 役割 |
+|---|---|
+| `index.html` | 骨格とimportmap |
+| `css/style.css` | スタイル |
+| `js/main.js` | エントリポイント、UI配線、操作 |
+| `js/types.js` | 家具タイプ定義（寸法・色） |
+| `js/builders.js` | 家具ごとの3Dモデル生成 |
+| `js/scene.js` | シーン・部屋・視点 |
+| `js/state.js` | 状態管理、プリセット、保存 |
 
-ビルド不要。
+家具タイプを増やすときは `js/types.js` に定義を足し、`js/builders.js` の `BUILDERS` に描画関数を足す。追加メニューはタイプ定義から自動生成される。
+
+## GitHub Pages
+
+Settings → Pages → Source を「Deploy from a branch」、Branch を `main` / `(root)`。ビルド不要。Three.jsはCDN（unpkg）から読み込む。
