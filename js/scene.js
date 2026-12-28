@@ -17,7 +17,7 @@ export function createScene(container) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xececea);
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 10, 60000);
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;

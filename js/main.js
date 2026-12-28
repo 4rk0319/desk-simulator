@@ -214,6 +214,12 @@ $("exportBtn").onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
   a.download = "desk-layout-3d.json"; a.click(); URL.revokeObjectURL(a.href);
 };
+$("pngBtn").onclick = () => {
+  view.renderer.render(view.scene, view.camera);
+  const a = document.createElement("a");
+  a.href = view.renderer.domElement.toDataURL("image/png");
+  a.download = "desk-layout-3d.png"; a.click();
+};
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").addEventListener("change", e => {
   const f = e.target.files[0]; if (!f) return;
