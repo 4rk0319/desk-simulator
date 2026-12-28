@@ -45,6 +45,17 @@ export function createScene(container) {
   controls.minDistance = 700;
   controls.maxDistance = 22000;
   controls.zoomSpeed = 0.32;
+  controls.enableZoom = false; // ホイールは自前処理（高解像度ホイールのdelta暴走対策）
+  renderer.domElement.addEventListener("wheel", e => {
+    e.preventDefault();
+    const delta = Math.max(-60, Math.min(60, e.deltaY));
+    const offset = camera.position.clone().sub(controls.target);
+    const dist = Math.min(controls.maxDistance,
+      Math.max(controls.minDistance, offset.length() * Math.exp(delta * 0.0016)));
+    offset.setLength(dist);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  }, { passive: false });
   controls.rotateSpeed = 0.75;
   controls.enablePan = true;
   controls.screenSpacePanning = false;
