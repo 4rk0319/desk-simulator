@@ -1,7 +1,7 @@
 // エントリポイント：UI配線と操作
 import * as THREE from "three";
 import { TYPES } from "./types.js";
-import { makeItem, preset, loadState, saveState } from "./state.js";
+import { makeItem, preset, currentPreset, loadState, saveState } from "./state.js";
 import { createScene, LIGHTING } from "./scene.js";
 
 let state = loadState() || preset("front");
@@ -157,6 +157,16 @@ function bindRoom(id, key) {
 }
 bindRoom("roomW", "roomW"); bindRoom("roomD", "roomD");
 function syncRoom() { $("roomW").value = state.roomW; $("roomD").value = state.roomD; }
+$("presetCurrent").onclick = () => { state = currentPreset(); selectedId = null; syncRoom(); commit(); view.setView(state, "iso"); };
+$("aimBtn").onclick = () => {
+  const target = state.items.find(i => i.type === "relax") || state.items.find(i => i.type === "chair");
+  if (!target) return;
+  for (const sp of state.items.filter(i => i.type === "speaker")) {
+    const dx = target.x - sp.x, dy = target.y - sp.y;
+    sp.angle = Math.round(-Math.atan2(-dx, -dy) * 180 / Math.PI);
+  }
+  commit();
+};
 $("presetFront").onclick = () => { state = preset("front"); selectedId = null; syncRoom(); commit(); };
 $("presetInvert").onclick = () => { state = preset("invert"); selectedId = null; syncRoom(); commit(); };
 $("addBtn").onclick = () => {

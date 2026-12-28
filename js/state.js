@@ -21,18 +21,36 @@ export function preset(kind) {
   add("chair", 1100, 1800, 0);
   add("rug", 4100, 1800, 0);
   if (kind === "front") {
-    add("relax", 3600, 1800, -90);
-    add("speaker", 4950, 450, -50);
-    add("speaker", 4950, 3150, 50);
+    add("relax", 3600, 1800, 90);
+    add("speaker", 4950, 450, -135);
+    add("speaker", 4950, 3150, -45);
     add("table", 3600, 950, 0);
   } else {
-    add("relax", 4650, 1800, 90);
-    add("speaker", 2750, 550, 50);
-    add("speaker", 2750, 3050, -50);
+    add("relax", 4650, 1800, -90);
+    add("speaker", 2750, 550, 124);
+    add("speaker", 2750, 3050, 56);
     add("table", 4650, 950, 0);
   }
   add("monitor", 1100, 260, 0);
   return { roomW: 5200, roomD: 3600, items };
+}
+
+export function currentPreset() {
+  // 現在の環境（写真受領前の暫定再現）: デスク1150x750、モニター上下2段、コンテッサ
+  const items = [];
+  const add = (type, x, y, a, patch) => {
+    const it = makeItem(type, x, y, a || 0);
+    Object.assign(it, patch || {});
+    items.push(it);
+  };
+  add("pcdesk", 1400, 500, 0, { name: "デスク 1150×750", w: 1150, d: 750 });
+  add("monitor", 1400, 250, 0, { name: "EIZO SX2262W（下段）", w: 510, d: 60, h: 320 });
+  add("chair", 1400, 1250, 180, { name: "コンテッサ" });
+  add("speaker", 650, 350, -160, { name: "スピーカーL" });
+  add("speaker", 2150, 350, -20, { name: "スピーカーR" });
+  add("drawer", 2350, 600, 0, { name: "収納" });
+  add("shelf", 3300, 300, 0, { name: "本棚", w: 1200, d: 300, h: 1800 });
+  return { roomW: 4200, roomD: 3200, items };
 }
 
 export function loadState() {
