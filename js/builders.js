@@ -134,7 +134,7 @@ function buildSpeaker(it, H) {
 
 function buildMonitor(it, H) {
   const { M, box, rounded } = H;
-  const baseY = 720;
+  const baseY = it.lift ?? 720;
   const g = new THREE.Group();
   g.add(rounded(it.w + 26, it.h + 26, 42, 8, M.plasticBlack, 0, baseY + it.h / 2 + 100, 0));
   const screen = box(it.w, it.h, 6, M.screen, 0, baseY + it.h / 2 + 100, 24);
@@ -233,6 +233,105 @@ registerBuilder("carpet", buildFloor);
 registerBuilder("shelf", buildShelf);
 registerBuilder("drawer", buildDrawer);
 registerBuilder("table", buildTable);
+
+
+function buildDeskLamp(it, H) {
+  const { M, box, cyl } = H;
+  const g = new THREE.Group();
+  const baseY = 720;
+  g.add(cyl(24, 30, 420, M.plasticBlack, -it.w / 2 + 40, baseY + 210, 0));
+  const arm = cyl(16, 16, 620, M.plasticBlack, -it.w / 2 + 300, baseY + 470, 0);
+  arm.rotation.z = Math.PI / 2 - 0.18;
+  g.add(arm);
+  const bar = H.rounded(it.w, 34, 110, 10, M.plasticBlack, 60, baseY + 520, 0);
+  bar.rotation.z = -0.06;
+  g.add(bar);
+  const glow = box(it.w - 90, 8, 64,
+    new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffe9bb, emissiveIntensity: 1.8 }),
+    60, baseY + 500, 0);
+  glow.castShadow = false;
+  g.add(glow);
+  return g;
+}
+function buildMic(it, H) {
+  const { M, cyl } = H;
+  const g = new THREE.Group();
+  const baseY = 720;
+  const boom = cyl(15, 15, 780, M.plasticBlack, -260, baseY + 330, 120);
+  boom.rotation.z = Math.PI / 2 - 0.35;
+  boom.rotation.y = 0.4;
+  g.add(boom);
+  g.add(cyl(20, 26, 520, M.plasticBlack, -560, baseY + 180, 260));
+  const body = cyl(62, 62, 230, M.plasticBlack, 0, baseY + 300, 0, 32);
+  body.rotation.z = 0.5;
+  g.add(body);
+  const grille = new THREE.Mesh(new THREE.SphereGeometry(64, 24, 16),
+    new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: 0.9 }));
+  grille.scale.y = 1.25;
+  grille.position.set(58, baseY + 405, 0);
+  grille.castShadow = true;
+  g.add(grille);
+  return g;
+}
+function buildTablet(it, H) {
+  const g = new THREE.Group();
+  const tab = H.rounded(it.w, it.h, 18, 8, H.M.plasticBlack, 0, 720 + it.h / 2, 0);
+  tab.rotation.x = -0.22;
+  g.add(tab);
+  return g;
+}
+function buildSideTable(it, H) {
+  const { M, box } = H;
+  const g = new THREE.Group();
+  g.add(H.rounded(it.w, 36, it.d, 8, M.woodTop, 0, it.h - 18, 0));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    g.add(box(44, it.h - 36, 44, M.metalDark, sx * (it.w / 2 - 50), (it.h - 36) / 2, sz * (it.d / 2 - 50)));
+  return g;
+}
+function buildStool(it, H) {
+  const { M, cyl } = H;
+  const g = new THREE.Group();
+  g.add(cyl(it.w / 2, it.w / 2, 44, M.plasticBlack, 0, it.h - 22, 0, 36));
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    const leg = cyl(14, 14, it.h - 40, M.metalDark, Math.cos(a) * 120, (it.h - 40) / 2, Math.sin(a) * 120);
+    leg.rotation.z = Math.cos(a) * 0.18;
+    leg.rotation.x = -Math.sin(a) * 0.18;
+    g.add(leg);
+  }
+  return g;
+}
+function buildCurtain(it, H) {
+  const g = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(it.w, it.h, 72, 1);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setZ(i, Math.sin(pos.getX(i) / it.w * Math.PI * 18) * 42);
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: 0xe9e0cd, roughness: 1, side: THREE.DoubleSide }));
+  m.position.y = it.h / 2;
+  m.receiveShadow = true;
+  g.add(m);
+  g.add(H.cyl(14, 14, it.w + 160, H.M.metalLight, 0, it.h + 40, 0)).children;
+  const rod = g.children[g.children.length - 1];
+  rod.rotation.z = Math.PI / 2;
+  return g;
+}
+function buildAc(it, H) {
+  const g = new THREE.Group();
+  g.add(H.rounded(it.w, it.h, it.d, 26, H.M.plasticWhite, 0, 2150, 0));
+  g.add(H.box(it.w - 90, 60, 14, H.M.plasticBlack, 0, 2045, -it.d / 2 - 2));
+  return g;
+}
+registerBuilder("desklamp", buildDeskLamp);
+registerBuilder("mic", buildMic);
+registerBuilder("tablet", buildTablet);
+registerBuilder("sidetable", buildSideTable);
+registerBuilder("stool", buildStool);
+registerBuilder("curtain", buildCurtain);
+registerBuilder("ac", buildAc);
 
 export function buildItem(it, selected) {
   const t = typeOf(it);

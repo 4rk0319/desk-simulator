@@ -36,31 +36,27 @@ export function preset(kind) {
 }
 
 export function currentPreset() {
-  // 現在の環境（写真受領前の暫定再現）: デスク1150x750、モニター上下2段、コンテッサ
+  // 写真（2026-12-28）再現：福知山側デスク。モニター上下2段、Z-80PROが斜めに横切り、
+  // 左手前にマイクアーム、右はカーテン、左にサイドテーブル、右手前に丸椅子。
   const items = [];
   const add = (type, x, y, a, patch) => {
     const it = makeItem(type, x, y, a || 0);
     Object.assign(it, patch || {});
     items.push(it);
   };
-  add("pcdesk", 1400, 500, 0, { name: "デスク 1150×750", w: 1150, d: 750 });
-  add("monitor", 1400, 250, 0, { name: "EIZO SX2262W（下段）", w: 510, d: 60, h: 320 });
-  add("chair", 1400, 1250, 180, { name: "コンテッサ" });
-  add("speaker", 650, 350, -160, { name: "スピーカーL" });
-  add("speaker", 2150, 350, -20, { name: "スピーカーR" });
-  add("drawer", 2350, 600, 0, { name: "収納" });
-  add("shelf", 3300, 300, 0, { name: "本棚", w: 1200, d: 300, h: 1800 });
-  return { roomW: 4200, roomD: 3200, items };
-}
-
-export function loadState() {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (s && s.items) return s;
-  } catch { /* 破損時はプリセットへ */ }
-  return null;
-}
-
-export function saveState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  add("carpet", 1900, 1900, 0, { w: 3000, d: 2200 });
+  add("curtain", 3650, 1500, 90, { w: 3000 });
+  add("ac", 3300, 260, 0, {});
+  add("pcdesk", 1900, 700, 0, { name: "デスク 1150×750", w: 1150, d: 750 });
+  add("monitor", 1900, 430, 0, { name: "下段モニター", w: 560, d: 60, h: 350 });
+  add("monitor", 1900, 400, 0, { name: "上段モニター", w: 600, d: 70, h: 380, lift: 1180 });
+  add("tablet", 1900, 640, 0, { name: "Fire 7" });
+  add("desklamp", 1750, 760, -18, {});
+  add("mic", 1250, 980, 25, {});
+  add("sidetable", 950, 1050, 0, { name: "左サイドテーブル", w: 520, d: 1100 });
+  add("sidetable", 2750, 800, 0, { name: "右サイド棚", w: 380, d: 900, h: 720 });
+  add("stool", 3050, 1650, 0, {});
+  add("chair", 1900, 1550, 180, { name: "椅子" });
+  add("drawer", 2750, 350, 0, { name: "ファイルボックス", w: 340, d: 300, h: 720 });
+  return { roomW: 3800, roomD: 3000, items };
 }
