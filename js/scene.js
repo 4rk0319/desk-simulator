@@ -2,9 +2,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { buildItem } from "./builders.js";
-import { typeOf } from "./types.js";
-import { woodFloorTexture } from "./textures.js";
+import { buildItem } from "./builders.js?v=1798432561";
+import { typeOf } from "./types.js?v=1798432561";
+import { woodFloorTexture } from "./textures.js?v=1798432561";
 
 // 照明プリセット。追加はここに1エントリ。
 export const LIGHTING = {

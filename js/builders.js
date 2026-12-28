@@ -2,8 +2,8 @@
 // 拡張方法: registerBuilder("type", fn) で登録するだけ。fn(item, helpers) が Group を返す。
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { typeOf } from "./types.js";
-import { materials, BOOK_COLORS } from "./materials.js";
+import { typeOf } from "./types.js?v=1798432561";
+import { materials, BOOK_COLORS } from "./materials.js?v=1798432561";
 
 const registry = new Map();
 export function registerBuilder(type, fn) { registry.set(type, fn); }

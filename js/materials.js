@@ -1,6 +1,6 @@
 // 共有マテリアル。質感の調整はここに集約する。
 import * as THREE from "three";
-import { woodTopTexture, fabricTexture, rugTexture, screenTexture } from "./textures.js";
+import { woodTopTexture, fabricTexture, rugTexture, screenTexture } from "./textures.js?v=1798432561";
 
 let cache = null;
 export function materials() {
