@@ -246,6 +246,16 @@ export function buildItem(it, selected) {
   outline.visible = selected;
   outline.name = "__outline";
   g.add(outline);
+  if (selected) {
+    const fp = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.PlaneGeometry(it.w, it.d)),
+      new THREE.LineBasicMaterial({ color: 0x2266cc })
+    );
+    fp.rotation.x = -Math.PI / 2;
+    fp.position.y = 6;
+    fp.name = "__outline";
+    g.add(fp);
+  }
   g.position.set(it.x, 0, it.y);
   g.rotation.y = -it.angle * Math.PI / 180;
   g.traverse(o => { o.userData.itemId = it.id; });

@@ -66,6 +66,11 @@ function updatePanel() {
         overlaps.push(`${A.name}×${B.name}`);
     }
   if (overlaps.length) $("metrics").textContent += " / 重なり: " + overlaps.join(", ");
+  if (it) {
+    const left = Math.round(it.x - it.w / 2), right = Math.round(state.roomW - it.x - it.w / 2);
+    const top = Math.round(it.y - it.d / 2), bottom = Math.round(state.roomD - it.y - it.d / 2);
+    $("metrics").textContent += ` / 壁まで 左${left} 右${right} 奥${top} 手前${bottom}mm`;
+  }
 }
 
 // ドラッグ移動（床面レイキャスト）
