@@ -1,5 +1,5 @@
 // 状態管理：生成・保存・読み込み・プリセット
-import { TYPES } from "./types.js?v=1798432561";
+import { TYPES } from "./types.js?v=1798432953";
 
 const STORAGE_KEY = "desk-simulator-3d-v1";
 

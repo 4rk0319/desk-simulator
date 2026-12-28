@@ -1,9 +1,9 @@
 // エントリポイント：UI配線と操作
 import * as THREE from "three";
-import { TYPES } from "./types.js?v=1798432561";
-import { CATALOG } from "./catalog.js?v=1798432561";
-import { makeItem, preset, currentPreset, loadState, saveState } from "./state.js?v=1798432561";
-import { createScene, LIGHTING } from "./scene.js?v=1798432561";
+import { TYPES } from "./types.js?v=1798432953";
+import { CATALOG } from "./catalog.js?v=1798432953";
+import { makeItem, preset, currentPreset, loadState, saveState } from "./state.js?v=1798432953";
+import { createScene, LIGHTING } from "./scene.js?v=1798432953";
 
 let state = loadState() || currentPreset();
 let selectedId = null;
