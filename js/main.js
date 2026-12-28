@@ -4,7 +4,7 @@ import { TYPES } from "./types.js";
 import { makeItem, preset, currentPreset, loadState, saveState } from "./state.js";
 import { createScene, LIGHTING } from "./scene.js";
 
-let state = loadState() || preset("front");
+let state = loadState() || currentPreset();
 let selectedId = null;
 const view = createScene(document.getElementById("scene"));
 
