@@ -120,7 +120,12 @@ export function createScene(container) {
     scene.add(roomGroup);
   }
 
+  function disposeGroup(group) {
+    group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  }
   function rebuild(state, selectedId) {
+    if (roomGroup) disposeGroup(roomGroup);
+    disposeGroup(itemGroup);
     buildRoom(state);
     itemGroup.clear();
     meshes.clear();
