@@ -60,3 +60,15 @@ export function currentPreset() {
   add("drawer", 2750, 350, 0, { name: "ファイルボックス", w: 340, d: 300, h: 720 });
   return { roomW: 3800, roomD: 3000, items };
 }
+
+export function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (s && s.items) return s;
+  } catch { /* 破損時はプリセットへ */ }
+  return null;
+}
+
+export function saveState(state) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
