@@ -1,8 +1,17 @@
-// Three.jsシーン・部屋・視点
+// Three.jsシーン・部屋・照明・視点
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { buildItem } from "./builders.js";
 import { typeOf } from "./types.js";
+import { woodFloorTexture } from "./textures.js";
+
+// 照明プリセット。追加はここに1エントリ。
+export const LIGHTING = {
+  day:     { label: "昼", bg: 0xececea, hemi: 1.0, sun: 1.7, sunColor: 0xfff2e0, cove: 0.0, exposure: 1.05 },
+  evening: { label: "夕方", bg: 0xe8ded2, hemi: 0.55, sun: 0.7, sunColor: 0xffc890, cove: 1.4, exposure: 1.0 },
+  night:   { label: "夜（間接照明）", bg: 0x2c3038, hemi: 0.22, sun: 0.0, sunColor: 0xffffff, cove: 2.6, exposure: 1.1 }
+};
 
 export function createScene(container) {
   const scene = new THREE.Scene();
@@ -10,51 +19,91 @@ export function createScene(container) {
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 10, 60000);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   container.appendChild(renderer.domElement);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.45;
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc8bd, 1.05));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(4000, 7000, 2500);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xcfc8bd, 1.0);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff2e0, 1.7);
+  sun.position.set(4500, 7500, 2800);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -6000; sun.shadow.camera.right = 6000;
-  sun.shadow.camera.top = 6000; sun.shadow.camera.bottom = -6000;
+  sun.shadow.camera.left = -6500; sun.shadow.camera.right = 6500;
+  sun.shadow.camera.top = 6500; sun.shadow.camera.bottom = -6500;
+  sun.shadow.bias = -0.0004;
   scene.add(sun);
+  // 間接照明（コーブ）用ポイントライト2灯：作業側／リラックス側
+  const coveL = new THREE.PointLight(0xffe2b8, 0, 9000, 1.6);
+  const coveR = new THREE.PointLight(0xffd9a8, 0, 9000, 1.6);
+  scene.add(coveL, coveR);
+  let coveStrips = [];
+
+  function setLighting(state, mode) {
+    const p = LIGHTING[mode] || LIGHTING.day;
+    scene.background.set(p.bg);
+    hemi.intensity = p.hemi;
+    sun.intensity = p.sun;
+    sun.color.set(p.sunColor);
+    renderer.toneMappingExposure = p.exposure;
+    coveL.position.set(state.roomW * 0.22, 2450, state.roomD / 2);
+    coveR.position.set(state.roomW * 0.8, 2450, state.roomD / 2);
+    coveL.intensity = coveR.intensity = p.cove * 2_200_000;
+    for (const s of coveStrips) s.material.emissiveIntensity = p.cove > 0 ? 2.2 : 0.12;
+  }
 
   const itemGroup = new THREE.Group();
   scene.add(itemGroup);
   let roomGroup = null;
   const meshes = new Map();
+  const floorTex = woodFloorTexture();
 
   function buildRoom(state) {
     if (roomGroup) scene.remove(roomGroup);
     roomGroup = new THREE.Group();
+    coveStrips = [];
     const W = state.roomW, D = state.roomD, H = 2600;
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(W, D),
-      new THREE.MeshStandardMaterial({ color: 0xd9cfc0, roughness: 0.95 })
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, D / 2);
     floor.receiveShadow = true;
     roomGroup.add(floor);
-    const grid = new THREE.GridHelper(Math.max(W, D), Math.max(W, D) / 500, 0xbbbbbb, 0xd8d8d8);
-    grid.position.set(W / 2, 2, D / 2);
-    roomGroup.add(grid);
+
     const wallMat = new THREE.MeshStandardMaterial({
-      color: 0xf5f2ec, roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.55
+      color: 0xf3efe7, roughness: 0.96, side: THREE.DoubleSide, transparent: true, opacity: 0.6
     });
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0xdcd4c6, roughness: 0.8 });
     const mkWall = (w, x, z, ry) => {
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, H), wallMat);
       wall.position.set(x, H / 2, z); wall.rotation.y = ry;
+      wall.receiveShadow = true;
       roomGroup.add(wall);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 90, 18), baseMat);
+      base.position.set(x, 45, z); base.rotation.y = ry;
+      roomGroup.add(base);
+      // 天井際のコーブ照明ストリップ
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 0.96, 26, 26),
+        new THREE.MeshStandardMaterial({ color: 0xfff4dd, emissive: 0xffdfae, emissiveIntensity: 0.12 })
+      );
+      strip.position.set(x, H - 70, z); strip.rotation.y = ry;
+      coveStrips.push(strip);
+      roomGroup.add(strip);
     };
     mkWall(W, W / 2, 0, 0);
     mkWall(W, W / 2, D, Math.PI);
@@ -91,6 +140,12 @@ export function createScene(container) {
         camera.position.set(relax.x, 1150, relax.y);
         controls.target.set(tx, 1100, ty);
       }
+    } else if (kind === "desk") {
+      const desk = state.items.find(i => i.type === "pcdesk");
+      if (desk) {
+        camera.position.set(desk.x, 1250, desk.y + 950);
+        controls.target.set(desk.x, 800, desk.y - 200);
+      }
     } else {
       camera.position.set(cx + state.roomW * 0.55, 5200, cy + state.roomD * 0.95);
       controls.target.set(cx, 0, cy);
@@ -105,5 +160,5 @@ export function createScene(container) {
   });
   renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 
-  return { scene, camera, renderer, controls, itemGroup, meshes, rebuild, setView };
+  return { scene, camera, renderer, controls, itemGroup, meshes, rebuild, setView, setLighting };
 }

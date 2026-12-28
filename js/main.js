@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { TYPES } from "./types.js";
 import { makeItem, preset, loadState, saveState } from "./state.js";
-import { createScene } from "./scene.js";
+import { createScene, LIGHTING } from "./scene.js";
 
 let state = loadState() || preset("front");
 let selectedId = null;
@@ -10,8 +10,23 @@ const view = createScene(document.getElementById("scene"));
 
 const $ = id => document.getElementById(id);
 const selected = () => state.items.find(i => i.id === selectedId) || null;
-function refresh() { view.rebuild(state, selectedId); updatePanel(); }
-function commit() { saveState(state); refresh(); }
+let lightingMode = "day";
+function refresh() {
+  view.rebuild(state, selectedId);
+  view.setLighting(state, lightingMode);
+  updatePanel();
+}
+const history = { past: [], future: [] };
+function commit() {
+  history.past.push(JSON.stringify(state));
+  if (history.past.length > 80) history.past.shift();
+  history.future = [];
+  saveState(state); refresh();
+}
+function restore(json) {
+  state = JSON.parse(json);
+  selectedId = null; syncRoom(); saveState(state); refresh();
+}
 
 // 追加メニューはタイプ定義から自動生成
 for (const [key, t] of Object.entries(TYPES)) {
@@ -42,6 +57,15 @@ function updatePanel() {
     if (dists.length >= 2) txt += `（差 ${Math.abs(dists[0] - dists[1])}mm）`;
     $("metrics").textContent = txt;
   } else $("metrics").textContent = "";
+  const solids = state.items.filter(i => !TYPES[i.type]?.floor && !TYPES[i.type]?.deskTop);
+  const overlaps = [];
+  for (let a = 0; a < solids.length; a++)
+    for (let b = a + 1; b < solids.length; b++) {
+      const A = solids[a], B = solids[b];
+      if (Math.abs(A.x - B.x) < (A.w + B.w) / 2 - 40 && Math.abs(A.y - B.y) < (A.d + B.d) / 2 - 40)
+        overlaps.push(`${A.name}×${B.name}`);
+    }
+  if (overlaps.length) $("metrics").textContent += " / 重なり: " + overlaps.join(", ");
 }
 
 // ドラッグ移動（床面レイキャスト）
@@ -77,17 +101,20 @@ view.renderer.domElement.addEventListener("pointermove", e => {
   const p = pointerMm(e);
   const it = state.items.find(i => i.id === drag.id);
   if (!p || !it) return;
-  it.x = Math.round((p.x + drag.dx) / 10) * 10;
-  it.y = Math.round((p.z + drag.dy) / 10) * 10;
+  const grid = $("snap").checked ? 50 : 10;
+  it.x = Math.round((p.x + drag.dx) / grid) * grid;
+  it.y = Math.round((p.z + drag.dy) / grid) * grid;
   const g = view.meshes.get(it.id);
   if (g) g.position.set(it.x, 0, it.y);
   updatePanel();
 });
-addEventListener("pointerup", () => { if (drag) { drag = null; saveState(state); } });
+addEventListener("pointerup", () => { if (drag) { drag = null; commit(); } });
 
 document.addEventListener("keydown", e => {
   const it = selected();
   if (!it || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
   const step = e.shiftKey ? 100 : 10;
   if (e.key === "r" || e.key === "R") it.angle = (it.angle + (e.shiftKey ? -15 : 15)) % 360;
   else if (e.key === "Delete" || e.key === "Backspace") {
@@ -121,6 +148,26 @@ $("addBtn").onclick = () => {
 $("viewTop").onclick = () => view.setView(state, "top");
 $("viewIso").onclick = () => view.setView(state, "iso");
 $("viewChair").onclick = () => view.setView(state, "chair");
+$("viewDesk").onclick = () => view.setView(state, "desk");
+for (const [key, p] of Object.entries(LIGHTING)) {
+  const opt = document.createElement("option");
+  opt.value = key; opt.textContent = "照明: " + p.label;
+  $("lighting").appendChild(opt);
+}
+$("lighting").addEventListener("change", e => { lightingMode = e.target.value; refresh(); });
+function undo() {
+  if (history.past.length < 2) return;
+  history.future.push(history.past.pop());
+  restore(history.past[history.past.length - 1]);
+}
+function redo() {
+  if (!history.future.length) return;
+  const next = history.future.pop();
+  history.past.push(next);
+  restore(next);
+}
+$("undoBtn").onclick = undo;
+$("redoBtn").onclick = redo;
 
 // 選択パネル
 function rotateSel(d) { const it = selected(); if (it) { it.angle = (it.angle + d) % 360; commit(); } }
@@ -155,5 +202,6 @@ $("importFile").addEventListener("change", e => {
   f.text().then(t => { state = JSON.parse(t); selectedId = null; syncRoom(); commit(); });
 });
 
+history.past.push(JSON.stringify(state));
 refresh();
 view.setView(state, "iso");
