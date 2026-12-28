@@ -19,12 +19,19 @@ export function createScene(container) {
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 10, 60000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   container.appendChild(renderer.domElement);
+  renderer.domElement.addEventListener("webglcontextlost", e => {
+    e.preventDefault();
+    const note = document.createElement("div");
+    note.textContent = "描画が停止しました。再読み込みしてください。";
+    note.style.cssText = "position:fixed;inset:auto 12px 12px 12px;z-index:99;background:#fff;border:1px solid #c00;padding:12px;font-size:14px";
+    document.body.appendChild(note);
+  });
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -48,7 +55,7 @@ export function createScene(container) {
   const sun = new THREE.DirectionalLight(0xfff2e0, 1.7);
   sun.position.set(4500, 7500, 2800);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.left = -6500; sun.shadow.camera.right = 6500;
   sun.shadow.camera.top = 6500; sun.shadow.camera.bottom = -6500;
   sun.shadow.bias = -0.0004;
