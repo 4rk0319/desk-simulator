@@ -44,7 +44,7 @@ export function createScene(container) {
   controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
   controls.minDistance = 700;
   controls.maxDistance = 22000;
-  controls.zoomSpeed = 0.85;
+  controls.zoomSpeed = 0.32;
   controls.rotateSpeed = 0.75;
   controls.enablePan = true;
   controls.screenSpacePanning = false;
